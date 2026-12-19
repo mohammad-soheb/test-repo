@@ -20,8 +20,6 @@ return [
     'website' => env('LAB_WEBSITE', ''),
     'timings' => env('LAB_TIMINGS', '8.30 am TO 9.00 pm'),
     'home_collection' => env('LAB_HOME_COLLECTION', '7024193694'),
-    // Quote printed in the green footer bar of the letterhead. Leave empty to omit.
-    'footer_quote' => env('LAB_FOOTER_QUOTE', 'Health is the greatest gift — accurate reports are the first step to it.'),
     'registration_number' => env('LAB_REGISTRATION_NUMBER', ''),
 
     // Report number prefix, e.g. ACP-2610-00042.
@@ -51,11 +49,11 @@ return [
         ] : null,
     ])),
 
-    // Footer disclaimer printed on every report page.
-    'report_footer' => env(
-        'LAB_REPORT_FOOTER',
-        'Results relate only to the sample received. Please correlate clinically.'
-    ),
+    // Bullet points printed in the footer of every report page.
+    'report_footer_points' => [
+        'This report is not valid for medico legal cases.',
+        'In case of any doubt the test may be repeated.',
+    ],
 
     // Create synthetic demo patients/reports during `php artisan db:seed`.
     'seed_demo_data' => (bool) env('SEED_DEMO_DATA', false),

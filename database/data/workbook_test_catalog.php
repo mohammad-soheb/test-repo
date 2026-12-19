@@ -323,24 +323,32 @@ return [
                 $numeric('mcv', 'Mean Corpuscular Volume (MCV)', 'fl', 76.0, 94.0, ['precision' => 1]),
                 $numeric('mch', 'Mean Corpuscular Hemoglobin (MCH)', 'pg', 27.0, 32.0, ['precision' => 1]),
                 $numeric('mchc', 'Mean Corpuscular Hb Conc. (MCHC)', 'g/dl', 30.0, 37.0, ['precision' => 1]),
+                // RDW-CV / RDW-SD are printed by the analyzer; RDW-SD also shapes the RBC histogram.
+                $numeric('rdw_cv', 'RDW-CV', '%', 11.0, 16.0, ['precision' => 1, 'required' => false]),
+                $numeric('rdw_sd', 'RDW-SD', 'fL', null, null, ['precision' => 1, 'required' => false]),
             ]),
             $section('wbc_count', "WBC's Count", [
                 $numeric('tlc', 'Total WBC Count', '/cumm', 4000, 10000, ['precision' => 0]),
             ]),
             $section('differential', "Differential WBC's Count", [
-                $numeric('neutrophils', 'Neutrophils', '%', 40, 70, ['precision' => 0]),
-                $numeric('lymphocytes', 'Lymphocytes', '%', 20, 40, ['precision' => 0]),
-                $numeric('monocytes', 'Monocytes', '%', 2, 10, ['precision' => 0]),
-                $numeric('eosinophils', 'Eosinophils', '%', 1, 6, ['precision' => 0]),
-                $numeric('basophils', 'Basophils', '%', 0, 2, ['precision' => 0]),
+                $numeric('neutrophils', 'Neutrophils', '%', 40, 70, ['precision' => 1]),
+                $numeric('lymphocytes', 'Lymphocytes', '%', 20, 40, ['precision' => 1]),
+                $numeric('monocytes', 'Monocytes', '%', 2, 10, ['precision' => 1]),
+                // A 3-part analyzer reports only lymphocyte / mid / granulocyte %, so eosinophils and basophils are optional.
+                $numeric('eosinophils', 'Eosinophils', '%', 1, 6, ['precision' => 1, 'required' => false]),
+                $numeric('basophils', 'Basophils', '%', 0, 2, ['precision' => 1, 'required' => false]),
             ]),
             $section('platelets', "Platelet's Count", [
                 $numeric('platelets', 'Platelets Count', 'lakhs/cumm', 1.5, 5.0, ['precision' => 2]),
                 $numeric('mpv', 'MPV', 'fL', 7.5, 11.5, ['precision' => 1, 'required' => false]),
+                $numeric('pdw', 'PDW', 'fL', 9.0, 17.0, ['precision' => 1, 'required' => false]),
+                $numeric('pct', 'PCT', '%', 0.100, 0.282, ['precision' => 3, 'required' => false]),
+                $numeric('p_lcc', 'P-LCC', '10^9/L', null, null, ['precision' => 0, 'required' => false]),
+                $numeric('p_lcr', 'P-LCR', '%', null, null, ['precision' => 1, 'required' => false]),
             ]),
         ]),
         'reporting_notes' => $cbcNote,
-        'review' => 'Intervals follow the "Sheet4" CBC. Other workbook sheets differ: total WBC upper limit 11,000 and neutrophils 40 - 80% ("salim khan sir", "cbc only"); the "cbc only" sheet lists eosinophils 02 - 10 and monocytes 01 - 06 (apparently swapped). The haemoglobin interval is not sex/age-specific. Unit "Lacks /cumm" corrected to "lakhs/cumm".',
+        'review' => 'Intervals follow the "Sheet4" CBC. Other workbook sheets differ: total WBC upper limit 11,000 and neutrophils 40 - 80% ("salim khan sir", "cbc only"); the "cbc only" sheet lists eosinophils 02 - 10 and monocytes 01 - 06 (apparently swapped). The haemoglobin interval is not sex/age-specific. Unit "Lacks /cumm" corrected to "lakhs/cumm". RDW-CV, RDW-SD, PDW, PCT, P-LCC and P-LCR were added as optional analyzer parameters (RDW-CV / PDW / PCT intervals as in the Haemogram sheet; none configured for RDW-SD, P-LCC, P-LCR). WBC, RBC and platelet histograms printed on the report are drawn from the entered values.',
     ],
     [
         'code' => 'HEMOGRAM',

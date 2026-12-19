@@ -35,6 +35,7 @@ Route::middleware(['auth', 'lab.admin'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
+        Route::post('/histograms', 'histograms')->name('histograms');
         Route::get('/{report}', 'show')->name('show');
         Route::get('/{report}/edit', 'edit')->name('edit');
         Route::put('/{report}', 'update')->name('update');

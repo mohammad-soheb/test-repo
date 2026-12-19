@@ -33,14 +33,19 @@ class ReferenceDataImportService
     }
 
     /**
+     * @param  list<string>|null  $only  limit the import to these test codes
      * @return array{created: list<string>, updated: list<string>, skipped: list<string>}
      */
-    public function import(bool $refresh = false): array
+    public function import(bool $refresh = false, ?array $only = null): array
     {
         $summary = ['created' => [], 'updated' => [], 'skipped' => []];
 
-        DB::transaction(function () use ($refresh, &$summary) {
+        DB::transaction(function () use ($refresh, $only, &$summary) {
             foreach ($this->catalog() as $entry) {
+                if ($only !== null && ! in_array($entry['code'], $only, true)) {
+                    continue;
+                }
+
                 $attributes = $this->attributes($entry);
                 $existing = TestDefinition::withTrashed()->where('code', $attributes['code'])->first();
 

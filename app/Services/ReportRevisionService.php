@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Patient;
 use App\Models\Report;
 use App\Models\ReportItem;
 use App\Models\ReportRevision;
@@ -62,7 +63,7 @@ class ReportRevisionService
             ->map(fn (array $item) => (new ReportItem)->forceFill($item));
 
         $report->setRelation('items', $items);
-        $report->setRelation('patient', null);
+        $report->setRelation('patient', isset($data['patient_id']) ? Patient::query()->find($data['patient_id']) : null);
         $report->exists = false;
 
         return $report;

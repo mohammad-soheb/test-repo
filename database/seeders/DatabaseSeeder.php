@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AdminUserSeeder::class,
             TestCatalogSeeder::class,
+            CbcAnalyzerTestSeeder::class,
         ]);
 
         if (config('lab.seed_demo_data')) {

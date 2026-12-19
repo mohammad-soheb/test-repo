@@ -1,5 +1,6 @@
 @php
     use App\Support\Age;
+    use App\Support\CbcHistograms;
     use App\Support\NotesFormatter;
 
     $ageYears = Age::inYears($report->patient_age_value, $report->patient_age_unit);
@@ -28,31 +29,36 @@
     <style>
         /*
          * A4 portrait = 297mm. Page margins reserve the header (top) and footer (bottom) on every
-         * page so that content flows in exactly 8.5in (215.9mm):
-         *   46mm header + 215.9mm content + 35.1mm footer = 297mm
+         * page so that content flows in 231mm:
+         *   46mm header + 231mm content + 20mm footer = 297mm
          */
-        @page { size: 210mm 297mm; margin: 46mm 14mm 35.1mm 14mm; }
+        @page { size: 210mm 297mm; margin: 46mm 6mm 20mm 6mm; }
         * { box-sizing: border-box; }
-        body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; font-size: 10px; color: #1e293b; margin: 0; line-height: 1.45; }
-        body.screen { background: #fff; padding: 28px 34px; min-height: 297mm; display: flex; flex-direction: column; }
+        body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #000; margin: 0; line-height: 1.45; }
+        body.screen { background: #fff; padding: 28px 14px; min-height: 297mm; display: flex; flex-direction: column; }
         .screen main { flex: 1 0 auto; }
 
         .header { width: 100%; height: 44mm; overflow: hidden; }
-        .footer { width: 100%; height: 29mm; overflow: hidden; font-size: 8px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 6px; }
-        .pdf .header { position: fixed; top: -46mm; left: 0; right: 0; }
-        .pdf .footer { position: fixed; bottom: -35.1mm; left: 0; right: 0; }
-        .screen .header { margin-bottom: 8px; }
-        .screen .footer { height: auto; margin-top: 24px; }
+        .footer { width: 100%; height: 18mm; overflow: hidden; font-size: 10.2px; color: #000; border-top: 1px solid #000; padding-top: 6px; }
+        .pdf .header { position: fixed; top: -46mm; left: -6mm; width: 210mm; }
+        .pdf .footer { position: fixed; bottom: -20mm; left: -6mm; width: 210mm; }
+        .screen .header { margin: 0 -14px 8px; }
+        .screen .footer { height: auto; margin: 24px -14px 0; }
         @media print {
             body.screen { padding: 0; }
-            .screen .header { position: fixed; top: -46mm; left: 0; right: 0; margin: 0; }
-            .screen .footer { position: fixed; bottom: -35.1mm; left: 0; right: 0; height: 29mm; margin: 0; }
+            .screen .header { position: fixed; top: -46mm; left: -6mm; width: 210mm; margin: 0; }
+            .screen .footer { position: fixed; bottom: -20mm; left: -6mm; width: 210mm; height: 18mm; margin: 0; }
         }
+
+        .bleed { padding: 0 6mm; }
+        .footer-points { margin: 0 6mm 4px; padding-left: 14px; font-size: 10.8px; font-weight: bold; color: #000; list-style: disc; }
+        .footer-points li { margin: 0 0 1px; }
 
         table { border-collapse: collapse; width: 100%; }
 
         /* Letterhead (header + footer artwork). Hidden — but its space stays reserved — when pre-printed stationery is used. */
         .letterhead-off .lh { visibility: hidden; }
+        .letterhead-off .footer { border-top-color: transparent; }
         .lh-top { height: 3mm; background: #1f4d27; border-bottom: 1px solid #13a397; margin-bottom: 2mm; }
         .lh-brand td { vertical-align: middle; }
         .lh-name { font-size: 40px; font-weight: bold; color: #2b5d2f; letter-spacing: -1.5px; line-height: 1; }
@@ -67,10 +73,10 @@
         .lh-contact table td { padding: 2.5px 0; vertical-align: middle; font-size: 10px; font-weight: bold; color: #1f4d27; line-height: 1.25; }
         .lh-contact .ic { width: 24px; }
         .lh-contact .ic img { width: 17px; height: 17px; }
-        .lh-contact small { display: block; font-size: 7.5px; color: #64748b; font-weight: bold; text-transform: uppercase; letter-spacing: .6px; }
+        .lh-contact small { display: block; font-size: 7.5px; color: #000; font-weight: bold; text-transform: uppercase; letter-spacing: .6px; }
         .lh-rule { height: 3px; background: #1f4d27; margin-top: 5px; }
 
-        .wm { position: fixed; top: 62mm; left: 36mm; width: 110mm; height: 88mm; }
+        .wm { position: fixed; top: 62mm; left: 44mm; width: 110mm; height: 88mm; }
         .wm img { width: 110mm; height: 88mm; }
         .screen .wm { position: absolute; top: 330px; left: 50%; margin-left: -55mm; }
         body.screen { position: relative; }
@@ -80,52 +86,81 @@
         .lh-quote .qt { text-align: center; font-size: 10px; font-style: italic; letter-spacing: .4px; }
 
         .title { text-align: center; margin: 4px 0 10px; }
-        .title h1 { font-size: 12px; letter-spacing: 3px; color: #0b2a4a; margin: 0; }
-        .revision { border: 1px solid #c4b5fd; background: #f5f3ff; color: #4c1d95; padding: 6px 8px; margin-bottom: 10px; font-size: 9px; }
+        .title h1 { font-size: 14.4px; letter-spacing: 3px; color: #0b2a4a; margin: 0; }
 
         .patient { border: 1px solid #c3d9c8; margin-bottom: 14px; }
-        .patient td { padding: 4px 8px; font-size: 9.5px; vertical-align: top; }
-        .patient .k { color: #5b7a61; width: 17%; white-space: nowrap; }
-        .patient .v { font-weight: bold; color: #0f172a; width: 33%; }
+        .patient td { padding: 4px 8px; font-size: 11.4px; vertical-align: top; }
+        .patient .k { font-weight: bold; color: #000; width: 17%; white-space: nowrap; }
+        .patient .v { font-weight: normal; color: #000; width: 33%; }
         .patient tr + tr td { border-top: 1px solid #eef6ef; }
 
         .test { margin-bottom: 14px; }
         .test-head { background: #eef6ef; border-left: 3px solid #2e8b3e; padding: 5px 8px; }
-        .test-head .name { font-size: 11px; font-weight: bold; color: #1f4d27; }
-        .test-head .meta { font-size: 8.5px; color: #3d5a43; }
+        .test-head .name { font-size: 13.2px; font-weight: bold; color: #1f4d27; }
+        .test-head .meta { font-size: 10.2px; color: #000; }
 
-        .results thead th { font-size: 8.5px; text-transform: uppercase; letter-spacing: .6px; color: #3d5a43; text-align: left; padding: 5px 8px; border-bottom: 1px solid #9cc3a4; }
+        .results thead th { font-size: 10.2px; text-transform: uppercase; letter-spacing: .6px; color: #000; text-align: left; padding: 5px 8px; border-bottom: 1px solid #9cc3a4; }
         .results td { padding: 4px 8px; border-bottom: 1px solid #e3eee5; vertical-align: top; }
-        .results .section td { padding-top: 8px; font-size: 8.5px; font-weight: bold; color: #2b6b34; text-transform: uppercase; letter-spacing: .8px; border-bottom: none; }
-        .results .param { width: 40%; }
-        .results .result { width: 18%; color: #0f172a; }
-        .results .unit { width: 14%; color: #3d5a43; }
-        .results .ref { width: 28%; color: #3d5a43; }
-        .method { display: block; font-size: 7.5px; color: #9cc3a4; font-weight: normal; }
-        .results .result.flagged { font-weight: bold; }
+        .results .section td { padding-top: 8px; font-size: 10.2px; font-weight: bold; color: #2b6b34; text-transform: uppercase; letter-spacing: .8px; border-bottom: none; }
+        .results .param { width: 40%; font-weight: bold; }
+        .results .result { width: 18%; color: #000; }
+        .results .unit { width: 14%; color: #000; }
+        .results .ref { width: 28%; color: #000; }
+        .method { display: block; font-size: 9px; color: #000; font-weight: normal; }
+        .results .result.flagged, .results .result.flagged .flag-arrow { font-weight: bold; color: #000; }
         .flag-arrow { padding-left: 3px; }
         .longtext { font-weight: normal; white-space: pre-line; }
 
         .subtable { margin: 2px 0 4px; }
-        .subtable th, .subtable td { border: 1px solid #d3e5d7; padding: 3px 6px; text-align: left; font-size: 9px; }
-        .subtable th { background: #f3f9f4; color: #3d5a43; font-size: 8px; text-transform: uppercase; letter-spacing: .5px; }
+        .subtable th, .subtable td { border: 1px solid #d3e5d7; padding: 3px 6px; text-align: left; font-size: 10.8px; }
+        .subtable th { background: #f3f9f4; color: #000; font-size: 9.6px; text-transform: uppercase; letter-spacing: .5px; }
 
-        .notes { margin-top: 6px; padding: 6px 8px; background: #f3f9f4; border: 1px solid #d3e5d7; font-size: 8.5px; color: #334155; }
+        .histograms { margin-top: 8px; }
+        .histograms td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 2px; }
+        .histograms img { width: 64mm; height: 36.9mm; }
+
+        /* CBC reports are laid out compactly so the table and the three histograms fit on one page. */
+        .compact { margin-bottom: 6px; }
+        .compact .test-head { padding: 3px 8px; }
+        .compact .test-head .name { font-size: 13px; }
+        .compact .results thead th { padding: 2px 8px; font-size: 9px; letter-spacing: .3px; white-space: nowrap; }
+        .compact .results td { padding: 1px 8px; font-size: 11px; line-height: 1.25; }
+        .compact .results .section td { padding-top: 5px; padding-bottom: 1px; font-size: 9.5px; }
+        .compact .method { font-size: 8px; }
+        .tight .patient { margin-bottom: 8px; }
+        .tight .patient td { padding-top: 2px; padding-bottom: 2px; }
+        .tight .clinical { margin: 3px 0; font-size: 10px; }
+        .tight .end { margin: 4px 0 6px; }
+        .tight .signature-line { margin-top: 10px; }
+        .cbc-layout { width: 100%; }
+        .cbc-layout td { padding: 0; vertical-align: top; }
+        .cbc-main { width: 74%; }
+        .cbc-charts { width: 26%; padding-left: 3mm; text-align: right; }
+        .cbc-charts img { display: block; width: 48mm; height: 28mm; margin: 0 0 2mm auto; }
+        .compact .results { table-layout: fixed; }
+        .compact .results .param { width: 41%; font-size: 10.5px; }
+        .compact .results .result { width: 16%; white-space: nowrap; }
+        .compact .results .unit { width: 16%; }
+        .compact .results .ref { width: 27%; }
+        .cbc-charts .notes { margin-top: 3mm; text-align: left; font-size: 8.5px; }
+        .compact .notes { margin-top: 4px; padding: 4px 8px; font-size: 9.5px; }
+
+        .notes { margin-top: 6px; padding: 6px 8px; background: #f3f9f4; border: 1px solid #d3e5d7; font-size: 10.2px; color: #000; }
         .notes p { margin: 0 0 4px; }
         .notes p:last-child { margin-bottom: 0; }
         .notes-table { margin: 4px 0; width: auto; min-width: 60%; }
-        .notes-table th, .notes-table td { border: 1px solid #c3d9c8; padding: 2px 8px; text-align: left; font-size: 8.5px; }
+        .notes-table th, .notes-table td { border: 1px solid #c3d9c8; padding: 2px 8px; text-align: left; font-size: 10.2px; }
         .notes-table th { background: #e3eee5; }
 
-        .clinical { margin: 8px 0; font-size: 9px; }
-        .end { text-align: center; font-size: 9px; font-weight: bold; letter-spacing: 2px; color: #3d5a43; margin: 14px 0 26px; }
+        .clinical { margin: 8px 0; font-size: 10.8px; }
+        .end { text-align: center; font-size: 10.8px; font-weight: bold; letter-spacing: 2px; color: #000; margin: 14px 0 26px; }
         .signatures td { text-align: center; vertical-align: bottom; padding: 0 10px; }
-        .signature-line { border-top: 1px solid #334155; margin: 34px auto 3px; width: 70%; }
-        .signature-name { font-weight: bold; font-size: 9.5px; }
-        .signature-title { font-size: 8.5px; color: #5b7a61; }
+        .signature-line { border-top: 1px solid #000; margin: 34px auto 3px; width: 70%; }
+        .signature-name { font-weight: bold; font-size: 11.4px; }
+        .signature-title { font-size: 10.2px; color: #000; }
 
-        .watermark { position: fixed; top: 38%; left: 8%; width: 84%; text-align: center; font-size: 96px; font-weight: bold; color: #ef4444; opacity: 0.08; transform: rotate(-30deg); letter-spacing: 12px; }
-        .draft-banner { border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; padding: 6px 8px; margin-bottom: 10px; font-size: 9px; font-weight: bold; text-align: center; }
+        .watermark { position: fixed; top: 38%; left: 8%; width: 84%; text-align: center; font-size: 115.2px; font-weight: bold; color: #ef4444; opacity: 0.08; transform: rotate(-30deg); letter-spacing: 12px; }
+        .draft-banner { border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; padding: 6px 8px; margin-bottom: 10px; font-size: 10.8px; font-weight: bold; text-align: center; }
         .avoid-break { page-break-inside: avoid; }
         tr, .notes, .clinical, .subtable, .patient { page-break-inside: avoid; }
         thead { display: table-header-group; }
@@ -137,7 +172,7 @@
 
 <div class="header lh">
     <div class="lh-top"></div>
-    <table class="lh-brand" style="height: 33mm;">
+    <div class="bleed"><table class="lh-brand" style="height: 33mm;">
         <tr>
             <td style="width: 150px;"><img src="{{ $logo }}" alt="" style="width: 142px; height: 113px;"></td>
             <td style="width: 44%;">
@@ -158,18 +193,11 @@
                 </div>
             </td>
         </tr>
-    </table>
+    </table></div>
     <div class="lh-rule"></div>
 </div>
 
-<main>
-    @if ($report->revision > 0)
-        <div class="revision">
-            <strong>Revised report (revision {{ $report->revision }}).</strong> This report supersedes previously issued versions.
-            @if ($report->correction_reason) Reason: {{ $report->correction_reason }} @endif
-        </div>
-    @endif
-
+<main @class(['tight' => $items->contains(fn ($i) => CbcHistograms::appliesTo($i->test_code))])>
     <table class="patient">
         <tr>
             <td class="k">Patient name</td><td class="v">{{ $report->patient_name }}</td>
@@ -196,7 +224,13 @@
     </table>
 
     @foreach ($items as $item)
-        <div class="test">
+        @php
+            // CBC items are laid out compactly, with the histograms beside the table, so the report fits one page.
+            $compact = CbcHistograms::appliesTo($item->test_code);
+            $charts = $compact ? CbcHistograms::fromResults($item->results ?? []) : [];
+            $sideCharts = $compact && CbcHistograms::hasAny($charts);
+        @endphp
+        <div @class(['test', 'compact' => $compact])>
             <div class="test-head avoid-break">
                 <span class="name">{{ $item->test_name }}</span>
                 <div class="meta">
@@ -204,6 +238,7 @@
                 </div>
             </div>
 
+            @if ($sideCharts)<table class="cbc-layout"><tr><td class="cbc-main">@endif
             <table class="results">
                 <thead>
                     <tr>
@@ -281,7 +316,19 @@
                 </tbody>
             </table>
 
-            @if ($item->reporting_notes)
+            @if ($sideCharts)
+                </td>
+                <td class="cbc-charts">
+                    @foreach (['wbc' => 'WBC histogram', 'rbc' => 'RBC histogram', 'plt' => 'Platelet histogram'] as $chart => $alt)
+                        @if ($charts[$chart])<img src="{{ $charts[$chart] }}" alt="{{ $alt }}">@endif
+                    @endforeach
+                    @if ($item->reporting_notes)
+                        <div class="notes">{!! NotesFormatter::toHtml($item->reporting_notes) !!}</div>
+                    @endif
+                </td></tr></table>
+            @endif
+
+            @if ($item->reporting_notes && ! $sideCharts)
                 <div class="notes">{!! NotesFormatter::toHtml($item->reporting_notes) !!}</div>
             @endif
         </div>
@@ -313,22 +360,16 @@
 </main>
 
 <div class="footer">
-    <table>
-        <tr>
-            <td style="width: 55%;">{{ $lab['report_footer'] }}</td>
-            <td style="width: 25%; text-align: center;">{{ $report->report_number }}{{ $report->revision > 0 ? ' · Rev '.$report->revision : '' }}</td>
-            <td style="width: 20%; text-align: right;">@unless ($forPdf)Printed {{ $generatedAt->format('d M Y H:i') }}@endunless{{-- PDF page numbers are stamped by ReportPdfService --}}</td>
-        </tr>
-    </table>
-    @if (! empty($lab['footer_quote']))
-        <table class="lh lh-quote">
-            <tr>
-                <td class="qm">&ldquo;</td>
-                <td class="qt">{{ $lab['footer_quote'] }}</td>
-                <td class="qm">&rdquo;</td>
-            </tr>
-        </table>
+    @if (! empty($lab['report_footer_points']))
+        <ul class="footer-points lh">
+            @foreach ($lab['report_footer_points'] as $point)
+                <li>{{ $point }}</li>
+            @endforeach
+        </ul>
     @endif
+    @unless ($forPdf){{-- PDF page numbers are stamped by ReportPdfService --}}
+        <div class="bleed" style="text-align: right;">Printed {{ $generatedAt->format('d M Y H:i') }}</div>
+    @endunless
 </div>
 
 </body>

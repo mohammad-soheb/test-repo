@@ -28,7 +28,7 @@ class ReportPdfService
             'watermark' => $this->svgDataUri('accucare-watermark.svg'),
             'wordmark' => $this->svgDataUri('accucare-wordmark.svg'),
             'forPdf' => $forPdf,
-            'letterhead' => request()->cookies->get('report_letterhead') === '1',
+            'letterhead' => $this->letterheadEnabled(),
             'isDraft' => ! $report->isFinal(),
             'generatedAt' => now(),
         ])->render();
@@ -53,18 +53,28 @@ class ReportPdfService
         $dompdf->render();
 
         // "Page X of Y" needs the final page count, so it is stamped after layout.
+        // It is part of the footer, so it is omitted when the header/footer is switched off.
+        if (! $this->letterheadEnabled()) {
+            return $dompdf->output();
+        }
+
         $canvas = $dompdf->getCanvas();
         $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
         $canvas->page_text(
-            $canvas->get_width() - 78,
-            $canvas->get_height() - 29,
+            $canvas->get_width() - 84,
+            $canvas->get_height() - 37,
             'Page {PAGE_NUM} of {PAGE_COUNT}',
             $font,
-            6.5,
-            [0.39, 0.45, 0.55]
+            8,
+            [0, 0, 0]
         );
 
         return $dompdf->output();
+    }
+
+    private function letterheadEnabled(): bool
+    {
+        return request()->cookies->get('report_letterhead') === '1';
     }
 
     public function filename(Report $report): string

@@ -14,6 +14,8 @@ use App\Services\ReportRevisionService;
 use App\Services\ReportService;
 use App\Services\ResultEvaluator;
 use App\Support\Age;
+use App\Support\CbcHistograms;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -63,9 +65,18 @@ class ReportController extends Controller
             ->with('success', "Report {$report->report_number} created. Enter the results below.");
     }
 
-    public function show(Report $report, ResultEvaluator $evaluator, BillingService $billing): View
+    public function show(Request $request, Report $report, ResultEvaluator $evaluator, BillingService $billing, ReportRevisionService $revisions): View
     {
         $report->load(['items', 'revisions.author:id,name', 'finalizer:id,name', 'patient']);
+
+        // ?rev=N shows an earlier (superseded) release instead of the current version.
+        $activeRevision = null;
+        $viewing = null;
+        if ($request->filled('rev')) {
+            $activeRevision = $report->revisions->firstWhere('revision', $request->integer('rev'));
+            abort_unless($activeRevision, 404);
+            $viewing = $revisions->hydrate($activeRevision);
+        }
 
         $missing = [];
         if ($report->isDraft()) {
@@ -78,7 +89,9 @@ class ReportController extends Controller
 
         return view('reports.show', [
             'report' => $report,
-            'missing' => $missing,
+            'activeRevision' => $activeRevision,
+            'shown' => $viewing ?? $report,
+            'missing' => $activeRevision ? [] : $missing,
             'evaluator' => $evaluator,
             'bill' => $billing->activeBillFor($report),
         ]);
@@ -162,6 +175,20 @@ class ReportController extends Controller
         return redirect()->route('reports.index')->with('success', "Draft {$report->report_number} discarded.");
     }
 
+    /**
+     * Live CBC histograms for the result form: drawn from the values currently
+     * typed in, before the report is saved.
+     */
+    public function histograms(Request $request): JsonResponse
+    {
+        $values = collect($request->input('results', []))
+            ->filter(fn ($v) => is_scalar($v))
+            ->map(fn ($v) => mb_substr((string) $v, 0, 20))
+            ->all();
+
+        return response()->json(CbcHistograms::fromResults($values));
+    }
+
     public function preview(Report $report, ReportPdfService $pdf): Response
     {
         return response($pdf->html($report), 200, ['Content-Type' => 'text/html; charset=UTF-8']);
@@ -183,9 +210,11 @@ class ReportController extends Controller
         $snapshot = $revisions->hydrate($revision);
 
         if ($request->query('format') === 'pdf') {
+            $disposition = $request->boolean('inline') ? 'inline' : 'attachment';
+
             return response($pdf->pdf($snapshot), 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="'.Str::upper(Str::slug($report->report_number)).'-rev'.$revision->revision.'-superseded.pdf"',
+                'Content-Disposition' => $disposition.'; filename="'.Str::upper(Str::slug($report->report_number)).'-rev'.$revision->revision.'-superseded.pdf"',
                 'Cache-Control' => 'no-store, private',
             ]);
         }

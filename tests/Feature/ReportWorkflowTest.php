@@ -201,6 +201,18 @@ class ReportWorkflowTest extends TestCase
         $this->get(route('reports.revision', [$report, $revision]))->assertOk()->assertSee('14.5');
         $this->assertStringStartsWith('%PDF', $this->get(route('reports.revision', [$report, $revision, 'format' => 'pdf']))->getContent());
         $this->get(route('reports.pdf', [$report, 'inline' => 1]))->assertHeader('Content-Disposition', 'inline; filename="'.$report->report_number.'-rev1.pdf"');
+
+        // The version menu on the report page switches the whole page to a superseded release.
+        $this->get(route('reports.show', $report))->assertOk()
+            ->assertSee('id="version-select"', false)
+            ->assertDontSee('You are viewing revision', false);
+        $this->get(route('reports.show', [$report, 'rev' => 0]))->assertOk()
+            ->assertSee('You are viewing revision 0', false)
+            ->assertSee('format=pdf', false)
+            ->assertSee('inline=1', false);
+        $this->get(route('reports.show', [$report, 'rev' => 99]))->assertNotFound();
+        $this->get(route('reports.revision', [$report, $revision, 'format' => 'pdf', 'inline' => 1]))
+            ->assertHeader('Content-Disposition', 'inline; filename="'.Str::upper(Str::slug($report->report_number)).'-rev0-superseded.pdf"');
     }
 
     public function test_reports_keep_their_snapshot_when_the_definition_changes(): void

@@ -267,6 +267,37 @@ Alpine.data('liveFilters', () => ({
 }));
 
 /* -------------------------------------------- Extra rows for table results */
+/* --------------------------------------------------- CBC histograms
+ * Redraws the WBC / RBC / platelet histograms of a CBC result card from the
+ * values currently typed into its fields (debounced, drawn server-side).
+ */
+Alpine.data('cbcHistograms', (url = '', itemId = 0, initial = {}) => ({
+    charts: initial,
+    timer: null,
+    seq: 0,
+    init() {
+        this.$nextTick(() => this.refresh());
+    },
+    schedule() {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.refresh(), 350);
+    },
+    async refresh() {
+        const seq = ++this.seq;
+        const results = {};
+        const prefix = `results[${itemId}][`;
+        for (const el of this.$root.closest('article').querySelectorAll(`[name^="${prefix}"]`)) {
+            results[el.name.slice(prefix.length, -1)] = el.value;
+        }
+        try {
+            const { data } = await window.axios.post(url, { results }, { headers: { Accept: 'application/json' } });
+            if (seq === this.seq) this.charts = data;
+        } catch (e) {
+            // Keep the last drawing; the printed report is always drawn from the saved values.
+        }
+    },
+}));
+
 Alpine.data('tableRows', (rows = []) => ({
     rows: rows.map((r) => ({ id: nextId(), label: r.label || '', values: r.values || {} })),
     add() {

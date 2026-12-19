@@ -141,4 +141,21 @@
             </div>
         @endforeach
     </div>
+
+    @if (\App\Support\CbcHistograms::appliesTo($item->test_code))
+        <div class="border-t border-slate-100 px-5 py-4"
+             x-data="cbcHistograms(@js(route('reports.histograms')), {{ $item->id }}, @js(\App\Support\CbcHistograms::fromResults($item->results ?? [])))"
+             @input.window.debounce.350ms="if ($event.target.closest('article') === $root.closest('article')) refresh()">
+            <h4 class="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-700">Histograms</h4>
+            <p class="mb-3 text-xs text-slate-500">Drawn from the values entered above and printed on the report. WBC needs the differential %, RBC needs MCV (RDW-SD / RDW-CV sharpen it), platelets need MPV (PDW sharpens it).</p>
+            <div class="grid gap-4 sm:grid-cols-3">
+                @foreach (['wbc' => 'WBC', 'rbc' => 'RBC', 'plt' => 'PLT'] as $chart => $label)
+                    <div class="rounded-lg border border-slate-200 p-2">
+                        <img x-show="charts.{{ $chart }}" :src="charts.{{ $chart }}" alt="{{ $label }} histogram" class="mx-auto w-full max-w-[18rem]">
+                        <p x-show="!charts.{{ $chart }}" class="flex h-24 items-center justify-center text-center text-xs text-slate-400">{{ $label }} histogram appears once the values are entered</p>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 </article>

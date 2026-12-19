@@ -45,6 +45,10 @@ class DemoDataSeeder extends Seeder
         ['TROP-I'],
     ];
 
+    public function __construct(private int $total = 28)
+    {
+    }
+
     public function run(ReportService $reports): void
     {
         if (Report::query()->where('is_demo', true)->exists()) {
@@ -59,7 +63,7 @@ class DemoDataSeeder extends Seeder
 
         $count = 0;
         $patientIds = [];
-        for ($i = 0; $i < 28; $i++) {
+        for ($i = 0; $i < $this->total; $i++) {
             [$name, $age, $unit, $sex] = self::PATIENTS[$i % count(self::PATIENTS)];
             $codes = array_values(array_filter(self::PANELS[$i % count(self::PANELS)], fn ($code) => $definitions->has($code)));
             if (! $codes) {
